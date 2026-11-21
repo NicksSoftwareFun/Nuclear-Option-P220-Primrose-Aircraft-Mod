@@ -1,3 +1,5 @@
+<p align="center"><b>Due to coordinated account report attempts from the nuclear option discord community (they snitch on you when you make it this obvious) this project will no longer be updated. I encourage everyone to enjoy this mod as-is or carry it into the future yourselves. It was an enjoyable time but the coordinated effort to kill my accounts is affecting my more professional efforts. Sorry!</b></p>
+
 # P220 Primrose
 
 A twin-engine airliner of the airline Primeva Link (P-LINK), converted for military service, for Nuclear Option. It carries a dorsal AEW radar, a rear weapons bay, wing pylons and a defensive laser in the tail.
