@@ -8,9 +8,9 @@ A twin-engine airliner of the airline Primeva Link (P-LINK), converted for milit
 
 ## Requirements
 
-- Nuclear Option 0.34.2
+- Nuclear Option 0.35.2
 - [BepInEx 5](https://github.com/BepInEx/BepInEx/releases) (Mono, x64)
-- [Blueprinter](https://github.com/nikkorap/NOBlueprinter-Releases) 2.0.1 or newer
+- [Blueprinter](https://github.com/nikkorap/NOBlueprinter-Releases) 2.2.1 or newer
 
 ## Install
 

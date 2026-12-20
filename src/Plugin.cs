@@ -14,7 +14,7 @@ namespace P220Primrose
     // and the fin folds up vertical once the aircraft has rolled 25 m from its spawn point. Only aircraft that come out
     // of a hangar are folded; runway and air spawns, the hangar preview and the encyclopedia show it upright. No stock
     // aircraft folds its fin, so this needs the plugin.
-    [BepInPlugin("nick.nuclearoption.p220primrose", "P220 Primrose", "1.0.2")]
+    [BepInPlugin("nick.nuclearoption.p220primrose", "P220 Primrose", "1.1.0")]
     [BepInDependency("com.nikkorap.blueprinter", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
@@ -41,16 +41,21 @@ namespace P220Primrose
                     if (m != null) h.Patch(m, prefix: new HarmonyMethod(typeof(Plugin), nameof(PreSplitPart)));
                 }
                 if (localSim != null) h.Patch(localSim, prefix: new HarmonyMethod(typeof(Plugin), nameof(PreLocalSim)), postfix: new HarmonyMethod(typeof(Plugin), nameof(PostLocalSim)));
-                LaserLog.Patch(h);
-                Reversers.Patch(h);
-                LandingFix.Patch(h);
-                Thorn.Patch(h);
-                Interior.Patch(h);
+                Part("laser log", () => LaserLog.Patch(h));
+                Part("reversers", () => Reversers.Patch(h));
+                Part("landing fix", () => LandingFix.Patch(h));
+                Part("tail laser", () => Thorn.Patch(h));
+                Part("interior damage", () => Interior.Patch(h));
                 var go = new GameObject("P220Runtime"); DontDestroyOnLoad(go); go.hideFlags = HideFlags.HideAndDontSave;
                 go.AddComponent<P220Panel>();
                 Logger.LogInfo("P220 Primrose loaded");
             }
             catch (Exception e) { Logger.LogWarning("P220: hangar scaling not applied: " + e.Message); }
+        }
+
+        private static void Part(string name, Action a)
+        {
+            try { a(); } catch (Exception e) { Log.LogWarning("P220: " + name + " off: " + e.Message); }
         }
 
         private static void PostAwake(Component __instance)
@@ -245,7 +250,7 @@ namespace P220Primrose
             }
             if (gap == float.MaxValue || Mathf.Abs(gap) > 4f) return 0f;
             var p = transform.position - transform.up * (gap - 0.02f);
-            if (rb != null) { rb.position = p; rb.velocity = Vector3.zero; rb.angularVelocity = Vector3.zero; }
+            if (rb != null) { rb.position = p; rb.linearVelocity = Vector3.zero; rb.angularVelocity = Vector3.zero; }
             transform.position = p;
             Physics.SyncTransforms();
             return gap;
@@ -279,17 +284,7 @@ namespace P220Primrose
         public void SetMass()
         {
             if (rb == null) return;
-            float m = 0f;
-            var parts = R.Get(ac, "partLookup") as System.Collections.IEnumerable;
-            if (parts != null)
-                foreach (var p in parts)
-                {
-                    if (p == null || R.Invoke(p, "IsDetached") is bool d && d) continue;
-                    if (R.Get(p, "mass") is float pm) m += pm;
-                }
-            if (m > 1000f) rb.mass = m;
-            if (R.Invoke(ac, "CalcCenterOfMass") is Vector3 c)
-                rb.centerOfMass = Quaternion.Inverse(transform.rotation) * (c - transform.position);
+            R.Call(ac, "RecalcInertiaTensor");
         }
 
         public void Hold(Component part)
@@ -362,11 +357,12 @@ namespace P220Primrose
             if (fAttach == null) fAttach = R.T("UnitPart").GetField("attachInfo", F);
             var info = fAttach?.GetValue(finPart);
             if (info == null) return;
-            if (fAPos == null) { var t = info.GetType(); fAPos = t.GetField("localPosition", F); fARot = t.GetField("localRotation", F); fAParent = t.GetField("parentPart", F); }
-            var parent = fAParent?.GetValue(info) as Component;
+            if (fAPos == null) { var t = info.GetType(); fAPos = t.GetField("LocalPosition", F); fARot = t.GetField("LocalRotation", F); fAParent = t.GetField("ParentTransform", F); }
+            var parent = fAParent?.GetValue(info) as Transform;
             if (parent == null || fAPos == null || fARot == null) return;
-            fAPos.SetValue(info, parent.transform.InverseTransformPoint(fin.position));
-            fARot.SetValue(info, Quaternion.Inverse(parent.transform.rotation) * fin.rotation);
+            fAPos.SetValue(info, parent.InverseTransformPoint(fin.position));
+            fARot.SetValue(info, Quaternion.Inverse(parent.rotation) * fin.rotation);
+            fAttach.SetValue(finPart, info);      // the record is a struct: put the changed copy back
         }
         private Component finPart;
 
@@ -616,10 +612,11 @@ namespace P220Primrose
             catch (Exception e) { Plugin.Log.LogWarning("P220 laser hint: " + e.Message); }
         }
 
-        static void PostSpawnMount(object __instance, Component aircraft, UnityEngine.Object weaponMount)
+        static void PostSpawnMount(object __instance, Component aircraft, object mount)
         {
             try
             {
+                var weaponMount = R.Get(mount, "WeaponMount") as UnityEngine.Object;
                 if (weaponMount == null || !(R.Get(weaponMount, "jsonKey") is string k) || k != CapKey || aircraft == null) return;
                 var ps = R.Invoke(aircraft, "GetPowerSupply") as Component; if (ps == null) return;
                 R.T("PowerSupply").GetMethod("ModifyCapacitance", F).Invoke(ps, new object[] { CapPack });
@@ -757,8 +754,7 @@ namespace P220Primrose
             try
             {
                 if (!Ours(__instance)) return;
-                var dets = R.Get(__instance, "targetDetectors") as System.Collections.ICollection;
-                Log("turret fitted: mode " + R.Get(__instance, "targetAcquisitionMode") + ", " + (dets?.Count ?? -1) + " sensor(s), HQ "
+                Log("turret fitted: mode " + R.Get(__instance, "targetAcquisitionMode") + ", HQ "
                     + (R.Get(Owner(__instance), "NetworkHQ") != null ? "set" : "MISSING") + ", traverse +-" + R.Get(__instance, "traverseRange"));
             }
             catch (Exception e) { Plugin.Log.LogWarning("P220 laser log: " + e.Message); }
@@ -933,10 +929,10 @@ namespace P220Primrose
                 if (!Ours(ac) || Allowed(ac)) return;
                 float open = Mathf.Max(0f, __state - (float)fSpeed.GetValue(__instance) * Time.deltaTime);
                 fOpen.SetValue(__instance, open);
-                var ts = fTransforms.GetValue(__instance) as Transform[]; var bs = fBase.GetValue(__instance) as List<Vector3>;
+                var ts = fTransforms.GetValue(__instance) as Transform[]; var bs = fBase.GetValue(__instance) as Vector3[];
                 float max = (float)R.Get(__instance, "maxAngle");
                 if (ts != null && bs != null)
-                    for (int i = 0; i < ts.Length && i < bs.Count; i++) { ts[i].localEulerAngles = bs[i]; ts[i].Rotate(new Vector3(open * max, 0f, 0f), Space.Self); }
+                    for (int i = 0; i < ts.Length && i < bs.Length; i++) { ts[i].localEulerAngles = bs[i]; ts[i].Rotate(new Vector3(open * max, 0f, 0f), Space.Self); }
                 if (open <= 0f && fSound.GetValue(__instance) is Component snd && snd != null && R.Get(snd, "isPlaying") is bool pl && pl) R.Call(snd, "Stop");
             }
             catch (Exception e) { Plugin.Log.LogWarning("P220 reverser: " + e.Message); }
@@ -1053,7 +1049,7 @@ namespace P220Primrose
                 var rb = R.Get(ac, "rb") as Rigidbody;
                 Plugin.Log.LogInfo("P220 AI landing #" + ac.GetInstanceID() + ": " + from + " -> " + to + ", height " + ((float)radarAlt.GetValue(ac)).ToString("F2")
                     + " m, pitch " + (Mathf.Asin(Mathf.Clamp(ac.transform.forward.y, -1f, 1f)) * Mathf.Rad2Deg).ToString("F1") + ", speed " + (R.Fl(ac, "speed") * 3.6f).ToString("F0")
-                    + " km/h, sink " + (rb == null ? "?" : (-rb.velocity.y).ToString("F1")) + " m/s, mass " + (rb == null ? "?" : (rb.mass / 1000f).ToString("F1")) + " t");
+                    + " km/h, sink " + (rb == null ? "?" : (-rb.linearVelocity.y).ToString("F1")) + " m/s, mass " + (rb == null ? "?" : (rb.mass / 1000f).ToString("F1")) + " t");
             }
             catch { }
         }
