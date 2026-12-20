@@ -8,7 +8,7 @@ namespace P220Primrose
     // Flight deck moving parts and lamps of the P220 you are flying. Read-only: it reads the game's own flight, engine,
     // fuel, damage and weapon state, slides the rudder pedals and switches the annunciator cells on the tac screen page.
     // Cells with a stock signal (gear, brake, missile, radar, mode, engines) are driven by the stock HUD apps on that page.
-    public class P220Panel : MonoBehaviour
+    public partial class P220Panel : MonoBehaviour
     {
         private class Pedal { public Transform t; public Vector3 rest; public float pos; }
 
@@ -156,9 +156,9 @@ namespace P220Primrose
             Lamp("crit_GEAR", airborne && !gearDown && alt < 150f && speed < 85f && thr < 0.5f && flash);
             float aoa = 0f;
             var rb = ac.GetComponent<Rigidbody>();
-            if (rb != null && rb.velocity.sqrMagnitude > 400f)
+            if (rb != null && rb.linearVelocity.sqrMagnitude > 400f)
             {
-                var v = ac.transform.InverseTransformDirection(rb.velocity);
+                var v = ac.transform.InverseTransformDirection(rb.linearVelocity);
                 aoa = Mathf.Atan2(-v.y, v.z) * Mathf.Rad2Deg;
             }
             Lamp("crit_STALL", airborne && aoa > 15f && flash);
@@ -191,6 +191,7 @@ namespace P220Primrose
 
         private void Lamp(string name, bool on)
         {
+            if (TestHolds(name, on)) return;
             Behaviour b;
             if (lamps.TryGetValue(name, out b) && b != null && b.enabled != on) b.enabled = on;
         }

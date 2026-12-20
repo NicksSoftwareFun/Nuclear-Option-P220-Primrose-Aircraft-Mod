@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0
+- Updated for Nuclear Option 0.35.
+- New 3D HUD.
+- Its own flight deck start-up sequence, with a lamp test.
+- New engine sounds.
+- Less shiny skin with clearer panel lines. Existing liveries still fit.
+
 ## 1.0.2
 - AI landings: the AI no longer stalls short of the runway or bounces and goes around after touchdown. It flies the approach faster (the reversers stop it on the runway), stays down once the wheels touch, and holds the nose down on the landing roll.
 - Thrust reversers only open with weight on the main wheels, so the AI no longer opens them on final approach.
