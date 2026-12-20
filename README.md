@@ -1,4 +1,4 @@
-<p align="center"><b>Due to coordinated account report attempts from the nuclear option discord community (they snitch on you when you make it this obvious) this project will no longer be updated. I encourage everyone to enjoy this mod as-is or carry it into the future yourselves. It was an enjoyable time but the coordinated effort to kill my accounts is affecting my more professional efforts. Sorry!</b></p>
+<p align="center"><b>Updated to 0.35!</b></p>
 
 # P220 Primrose
 
